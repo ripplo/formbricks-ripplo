@@ -4,7 +4,7 @@ import { useMemo, useTransition } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import type { TI18nString } from "@formbricks/types/i18n";
 import type { TSurvey } from "@formbricks/types/surveys/types";
-import { isValidHTML } from "@formbricks/types/surveys/validation";
+import { cn } from "@/lib/cn";
 import { md } from "@/lib/markdownIt";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { Editor } from "@/modules/ui/components/editor";
@@ -48,7 +48,10 @@ export function LocalizedEditor({
   const [, startTransition] = useTransition();
 
   return (
-    <div className="relative w-full">
+    // Headlines look bold in the editor via CSS, never via injected <strong> content — a content
+    // wrap gets exported on the first user edit and rewrites a plain-text headline the user never
+    // formatted.
+    <div className={cn("relative w-full", id === "headline" && "[&_.editor-input_p]:font-semibold")}>
       <Editor
         id={id}
         disableLists
@@ -57,13 +60,7 @@ export function LocalizedEditor({
         autoFocus={autoFocus}
         getText={() => {
           const text = value ? (value[selectedLanguageCode] ?? "") : "";
-          let html = md.render(text);
-
-          if (id === "headline" && text && !isValidHTML(text)) {
-            html = html.replaceAll(/<p>([\s\S]*?)<\/p>/g, "<p><strong>$1</strong></p>");
-          }
-
-          return html;
+          return md.render(text);
         }}
         key={`${elementId}-${id}-${selectedLanguageCode}`}
         setFirstRender={setFirstRender}

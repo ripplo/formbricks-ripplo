@@ -48,6 +48,9 @@ import type { TextEditorProps } from "./editor";
 
 const LowPriority = 1;
 
+// Marks editor.update() calls that load stored content into the editor, as opposed to user edits.
+const CONTENT_IMPORT_TAG = "content-import";
+
 const supportedBlockTypes = new Set(["paragraph", "h1", "h2", "ul", "ol"]);
 
 interface BlockType {
@@ -247,15 +250,18 @@ export const ToolbarPlugin = (
       editor.update(() => {
         const root = $getRoot();
         if (root) {
-          editor.update(() => {
-            const parser = new DOMParser();
-            // Create a new TextNode
-            const dom = parser.parseFromString(props.getText(), "text/html");
+          editor.update(
+            () => {
+              const parser = new DOMParser();
+              // Create a new TextNode
+              const dom = parser.parseFromString(props.getText(), "text/html");
 
-            const nodes = $generateNodesFromDOM(editor, dom);
-            root.clear();
-            root.append(...nodes);
-          });
+              const nodes = $generateNodesFromDOM(editor, dom);
+              root.clear();
+              root.append(...nodes);
+            },
+            { tag: CONTENT_IMPORT_TAG }
+          );
         }
       });
     }
@@ -264,21 +270,31 @@ export const ToolbarPlugin = (
   useEffect(() => {
     if (props.setFirstRender && props.firstRender) {
       props.setFirstRender(false);
-      editor.update(() => {
-        const parser = new DOMParser();
-        const dom = parser.parseFromString(props.getText(), "text/html");
+      editor.update(
+        () => {
+          const parser = new DOMParser();
+          const dom = parser.parseFromString(props.getText(), "text/html");
 
-        const nodes = $generateNodesFromDOM(editor, dom);
-        const root = $getRoot();
-        root.clear();
-        root.append(...nodes);
-      });
+          const nodes = $generateNodesFromDOM(editor, dom);
+          const root = $getRoot();
+          root.clear();
+          root.append(...nodes);
+        },
+        { tag: CONTENT_IMPORT_TAG }
+      );
     }
   }, []);
 
   // Register text-saving update listener - always active for each editor instance
   useEffect(() => {
-    const unregister = editor.registerUpdateListener(({ editorState }) => {
+    const unregister = editor.registerUpdateListener(({ editorState, dirtyElements, dirtyLeaves, tags }) => {
+      // Programmatic content imports must not round-trip back into the survey: exporting them
+      // rewrites a stored plain-text value into serialized editor HTML without any user edit.
+      // Selection-only updates (focus, cursor moves) leave no dirty nodes and are skipped for the
+      // same reason.
+      if (tags.has(CONTENT_IMPORT_TAG) || (dirtyElements.size === 0 && dirtyLeaves.size === 0)) {
+        return;
+      }
       editorState.read(() => {
         const textInHtml = $generateHtmlFromNodes(editor)
           .replace(/&lt;/g, "<")

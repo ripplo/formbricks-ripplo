@@ -88,8 +88,10 @@ export const ResponseCardModal = ({
     }
   };
 
-  // If no response is selected or currentIndex is null or invalid, do not render the modal
-  if (selectedResponseId === null || currentIndex === null || currentIndex === -1) return null;
+  // When a response is deleted, the shrunk `responses` array renders once before the effect above
+  // resets `currentIndex`, so the index alone can't prove a row exists — guard on the row itself.
+  const currentResponse = currentIndex === null ? undefined : responses[currentIndex];
+  if (selectedResponseId === null || currentIndex === null || currentResponse === undefined) return null;
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
@@ -106,7 +108,7 @@ export const ResponseCardModal = ({
           <div className="my-3">
             <SingleResponseCard
               survey={survey}
-              response={responses[currentIndex]}
+              response={currentResponse}
               user={user}
               environmentTags={environmentTags}
               isReadOnly={isReadOnly}

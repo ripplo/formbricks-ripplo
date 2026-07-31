@@ -166,8 +166,33 @@ const getExistingSurvey = async (surveyId: string) => {
       id: surveyId,
     },
     select: {
+      autoComplete: true,
       name: true,
       type: true,
+      redirectUrl: true,
+      inlineTriggers: true,
+      autoClose: true,
+      delay: true,
+      publishOn: true,
+      closeOn: true,
+      isVerifyEmailEnabled: true,
+      isSingleResponsePerEmailEnabled: true,
+      isBackButtonHidden: true,
+      isAutoProgressingEnabled: true,
+      isCaptureIpEnabled: true,
+      pin: true,
+      displayPercentage: true,
+      showLanguageSwitch: true,
+      recaptcha: true,
+      metadata: true,
+      customHeadScripts: true,
+      customHeadScriptsMode: true,
+      // status is deliberately excluded — copies always start as "draft" (forced below).
+      // slug is deliberately excluded — it is unique per workspace; carrying it over would collide,
+      // so the copy starts with no slug rather than a broken one.
+      // quotas are handled separately below via getQuotas(surveyId), not this select.
+      // attributeFilters and feedbackSourceMappings are relations, not scalars — copying them needs
+      // nested create/connect handling like triggers below, which this fix does not add.
       languages: {
         select: {
           default: true,
@@ -276,6 +301,11 @@ export const copySurveyToOtherWorkspace = async (
       endings: structuredClone(existingSurvey.endings),
       variables: structuredClone(existingSurvey.variables),
       hiddenFields: structuredClone(existingSurvey.hiddenFields),
+      // inlineTriggers is a nullable Json column — Prisma rejects a literal `null` for it, so a
+      // missing value must be spelled Prisma.JsonNull like the other nullable Json fields below.
+      inlineTriggers: existingSurvey.inlineTriggers
+        ? structuredClone(existingSurvey.inlineTriggers)
+        : Prisma.JsonNull,
       languages: hasLanguages
         ? {
             create: existingSurvey.languages.map((surveyLanguage) => ({
